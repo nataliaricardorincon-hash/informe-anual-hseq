@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Informe Anual HSEQ · ANAVA</title>
+<meta name="claude:search" content="Aplicación web para cargar por centro de trabajo el informe anual HSEQ (rendición de cuentas y revisión por la dirección) y generar informes consolidados por centro, por empresa y del grupo. Tiene tablero de estado de cargue, formulario por secciones, indicadores calculados y vista imprimible en PDF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: formal, sobria, de trabajo — informe corporativo HSEQ
+   IDEA: el formato DIR-P-01-02 diligenciado: encabezado documental, secciones numeradas, tablas
+   PICTURE: el tablero de cargue por centro y el informe vivo son la imagen
+   COLOUR/TYPE: rojo ANAVA #F30000, vino #940000, marrón #4F0000, grises; Montserrat títulos, Tahoma texto
+   LAYOUT: barra roja, navegación por vistas, formulario con índice lateral, informe en hoja A4 */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f4,#161212);--card:light-dark(#fff,#211b1b);--ink:light-dark(#1d1717,#f1eaea);--mut:light-dark(#5d5555,#b8adad);--line:light-dark(#dcd6d6,#3a3030);--red:#F30000;--wine:light-dark(#940000,#ff6b6b);--brown:light-dark(#4F0000,#f3c9c9);--soft:light-dark(#fff1f1,#2b1c1c);--ok:light-dark(#137a3a,#5fd28c);--warn:light-dark(#a86400,#f3b34d);--bad:light-dark(#c00000,#ff7070)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Tahoma,Verdana,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.mont{font-family:Montserrat,Tahoma,sans-serif;line-height:1.15}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+.btn{min-height:40px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;font-family:Montserrat,Tahoma,sans-serif;font-size:14px;white-space:nowrap}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}.btn.d{background:var(--brown);color:light-dark(#fff,#2a0000);border-color:var(--brown)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.scroll{overflow-x:auto}.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--red);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px max(3vw,14px)}
+.logo{font:800 24px/1 Montserrat,sans-serif;letter-spacing:.06em}
+.logo small{display:block;font:600 11px/1.3 Montserrat,sans-serif;letter-spacing:0;opacity:.9}
+.nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.nav a{color:#fff;text-decoration:none;padding:9px 13px;border-radius:7px;font:600 14px Montserrat,sans-serif}
+.nav a.on{background:#940000}
+.who{display:flex;align-items:center;gap:10px;font-size:13px}
+.who select{width:auto;background:#fff;color:#1d1717;padding:6px 8px}
+.who .btn{min-height:34px;padding:5px 12px;background:transparent;color:#fff;border-color:#ffffff88}
+.demo{background:#4F0000;color:#fff;padding:7px max(3vw,14px);font-size:13px}
+main{padding:22px max(3vw,14px) 60px;max-width:1320px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.muted{color:var(--mut)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.e-sin{background:light-dark(#eee,#333);color:var(--mut)}.e-borrador{background:light-dark(#fff3d6,#3d2f10);color:var(--warn)}.e-enviado{background:light-dark(#e3eeff,#14243d);color:light-dark(#1a4fa0,#8fb8ff)}.e-aprobado{background:light-dark(#dff5e7,#123222);color:var(--ok)}.e-devuelto{background:light-dark(#ffe1e1,#3d1414);color:var(--bad)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d1717;color:#fff;padding:10px 18px;border-radius:9px;z-index:50;font-size:14px;max-width:92vw}
+</style>
+<div id="login" class="hide" style="min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(160deg,#F30000 0 48%,#940000 48% 70%,#4F0000 70%)">
+  <form id="lf" class="card" style="width:min(420px,100%);display:grid;gap:12px;padding:28px">
+    <div><div class="mont" style="font-size:30px;font-weight:800;color:var(--red);letter-spacing:.06em">ANAVA</div>
+    <h1 style="font-size:22px;margin:6px 0 2px">Informe anual HSEQ</h1><div class="muted" style="font-size:14px">Rendición de cuentas y revisión por la dirección · DIR-P-01-02</div></div>
+    <label id="lnw" class="hide">Nombre completo<input id="ln" autocomplete="name"></label>
+    <label>Correo<input id="le" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="lp" type="password" autocomplete="current-password" minlength="6" required></label>
+    <button class="btn p" id="lb">Ingresar</button>
+    <div style="display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap">
+      <a href="#" id="lreg" style="color:var(--wine)">Crear cuenta</a><a href="#" id="lrst" style="color:var(--wine)">Olvidé mi contraseña</a></div>
+    <div id="lmsg" class="muted" style="font-size:14px"></div>
+  </form>
+</div>
+<div id="app" class="hide">
+<header class="top">
+  <div class="logo">ANAVA<small>Informe anual HSEQ</small></div>
+  <nav class="nav" id="nav"></nav>
+  <div class="who"><label>Año <select id="anio"></select></label><span id="uname"></span><button class="btn" id="out">Salir</button></div>
+</header>
+<div class="demo hide" id="demo">Modo demostración: los datos de ejemplo viven solo en este navegador. Pega la configuración de Firebase en el archivo para usar la base real.</div>
+<main id="view"></main>
+</div>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0 22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--red);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font:800 30px/1.1 Montserrat,sans-serif}.kpi span{font-size:13px;color:var(--mut)}
+.emp{margin-top:22px}.emp h2{font-size:18px;margin:0 0 8px;color:var(--brown)}
+.ctab{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.ctab th,.ctab td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.ctab th{font:700 12px Montserrat,sans-serif;color:var(--mut);background:var(--soft)}
+.bar{height:8px;background:var(--line);border-radius:9px;overflow:hidden;min-width:70px}.bar i{display:block;height:100%;background:var(--red)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{min-height:34px;padding:5px 11px;font-size:13px}
+</style>
+
+<style>
+.fwrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:20px;align-items:start}
+.fidx{position:sticky;top:12px;display:grid;gap:2px;max-height:calc(100vh - 24px);overflow:auto}
+.fidx a{padding:6px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:13px}
+.fidx a:hover{background:var(--soft)}
+.fhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
+.fhead h1{font-size:24px;margin:0;flex:1 1 300px}
+.sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px;scroll-margin-top:12px}
+.sec h2{font-size:17px;margin:0 0 12px;color:var(--wine)}
+.sec h3{font-size:14px;margin:16px 0 8px;color:var(--brown)}
+.ft{width:100%;border-collapse:collapse;font-size:14px}
+.ft th{font:700 12px Montserrat,sans-serif;text-align:left;padding:6px;background:var(--soft);color:var(--brown)}
+.ft td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.ft td:first-child{min-width:190px}
+.ft input,.ft select{padding:5px 7px;min-width:80px}
+.ft .auto{font-weight:700;padding:6px;white-space:nowrap}
+.base{font-size:11px;color:var(--wine);display:block}
+.chk{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr);gap:6px 10px;align-items:center;margin-bottom:6px}
+.chk input[type=checkbox]{width:20px;height:20px}
+.igrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 14px}
+.igrid label{font-size:13px;color:var(--mut)}
+textarea{min-height:90px;resize:vertical}
+.savebar{position:sticky;bottom:0;background:var(--card);border-top:2px solid var(--red);padding:10px 14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-radius:10px 10px 0 0;box-shadow:0 -4px 14px #0002;z-index:5}
+@media(max-width:860px){.fwrap{grid-template-columns:minmax(0,1fr)}.fidx{position:static;display:flex;overflow-x:auto;max-height:none}.fidx a{flex:none}}
+@media(max-width:600px){#sst{flex-basis:100%!important}.chk{grid-template-columns:auto minmax(0,1fr)}.chk input[type=url]{grid-column:2}}
+</style>
+
+<style>
+.rctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:16px}
+.rctl label{font-size:13px;color:var(--mut);display:grid;gap:3px}
+.rctl select{min-width:200px}
+.doc{background:#fff;color:#1b1b1b;max-width:960px;margin:0 auto;padding:36px clamp(16px,4vw,48px);border:1px solid var(--line);box-shadow:0 6px 30px #0001;font-size:13.5px}
+.doc h2{font:800 15px Montserrat,sans-serif;color:#940000;margin:24px 0 8px;padding-bottom:4px;border-bottom:2px solid #F30000;break-after:avoid}
+.doc h3{font:700 13px Montserrat,sans-serif;color:#4F0000;margin:14px 0 6px}
+.dh{width:100%;border-collapse:collapse;margin-bottom:18px}.dh td{border:1px solid #999;padding:6px 9px;font-size:12px}
+.dh .lg{font:800 26px Montserrat,sans-serif;color:#F30000;text-align:center;width:22%}
+.dh .tt{font:800 15px Montserrat,sans-serif;text-align:center}
+.rt{width:100%;border-collapse:collapse;margin:6px 0 10px;break-inside:auto}
+.rt th{background:#4F0000;color:#fff;font:700 11.5px Montserrat,sans-serif;padding:6px 7px;text-align:left}
+.rt td{border:1px solid #ccc;padding:5px 7px;vertical-align:top}
+.rt td.n{text-align:right;white-space:nowrap}
+.rt tr:nth-child(even) td{background:#fafafa}
+.sem{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.s-ok{background:#1b8a45}.s-w{background:#e0a000}.s-b{background:#d40000}
+.ml{margin:0;padding-left:18px}.ml li{margin:2px 0}
+.ctr{font-weight:700;color:#940000}
+.sopt{font-size:12.5px;color:#333;margin:0 0 6px;columns:2;padding-left:0;list-style:none}
+.firm{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:44px}.firm div{border-top:1px solid #333;padding-top:6px;font-size:12px}
+.note{font-size:12px;color:#666}
+.rev{display:grid;gap:10px;margin-top:18px}
+@media print{body{background:#fff}.top,.demo,.rctl,.noprint,#revEd{display:none!important}main{padding:0;max-width:none}.doc{box-shadow:none;border:0;padding:0;max-width:none}@page{size:A4;margin:16mm 14mm}.rt tr{break-inside:avoid}}
+</style>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/* ======== 1. CONFIGURACIÓN — pega aquí la configuración de tu proyecto Firebase ======== */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCo_vpWd7Qx91eJjywGPLZMR-_NN-UcpMw",
+  authDomain: "informe-anual-hseq.firebaseapp.com",
+  projectId: "informe-anual-hseq",
+  storageBucket: "informe-anual-hseq.firebasestorage.app",
+  messagingSenderId: "331048627311",
+  appId: "1:331048627311:web:3738e21daaabe5b17b719a"
+};
+const SUPERADMIN = "hseq@anava.com";
+const ANIO0 = 2026; // primer año de informes en la app
+const DEMO = !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith("PEGAR") || typeof firebase === "undefined";
+
+/* ======== 2. CATÁLOGO INICIAL (editable desde Administración) ======== */
+const CAT0 = {
+  empresas: [
+    {id:"LOG",nombre:"ANAVA LOGISTICS S.A.S.",nit:"900.848.236-6"},
+    {id:"FZ",nombre:"ANAVA FZ SERVICES S.A.S.",nit:""},
+    {id:"TRA",nombre:"ANAVA TRANSPORT S.A.S.",nit:""},
+    {id:"INT",nombre:"ANAVA INTERNATIONAL S.A.S.",nit:""},
+    {id:"HOL",nombre:"ANAVA HOLDINGS",nit:""},
+    {id:"K3",nombre:"3K COMMODITIES",nit:""}
+  ],
+  centros: [
+    ["parquiamerica","Parquiamérica","LOG","Cartagena"],["parque-central","Zona Franca Parque Central","FZ","Cartagena"],
+    ["kolcem","Kolcem","LOG","Tolú Viejo"],["yara-ppp","Yara PPP","LOG","Cartagena"],["argos","Argos","LOG","Cartagena"],
+    ["malteria","Maltería","LOG",""],["diabonos","Diabonos","LOG",""],["adama","ADAMA","LOG",""],
+    ["tenaris-funza","Tenaris Funza","LOG","Funza"],["bodega-nacional","Bodega Nacional Buenaventura","LOG","Buenaventura"],
+    ["carvajal-bodega","Carvajal Bodega (Yumbo)","LOG","Yumbo"],["zf-pacifico","Zona Franca del Pacífico","FZ","Palmira"],
+    ["zf-celpa","ZF CELPA","FZ","Buenaventura"],["intexzona","ZF Intexzona","FZ","Funza"],
+    ["pmi-bogota","PMI Bogotá","TRA","Bogotá"],["pmi-cali","PMI Cali","TRA","Cali"],["pmi-medellin","PMI Medellín","TRA","Medellín"],
+    ["carvajal-pmi","Carvajal PMI (Yumbo)","TRA","Yumbo"],["int-sede","Sede administrativa","INT","Cartagena"],
+    ["hol-sede","Sede administrativa","HOL","Cartagena"],["k3-sede","Sede administrativa","K3",""]
+  ].map(([id,nombre,empresa,ciudad])=>({id,nombre,empresa,ciudad,activo:true}))
+};
+
+/* ======== 3. ESTRUCTURA DEL INFORME (DIR-P-01-02 V2) ======== */
+const PC = (a,b)=>{a=N(a);b=N(b);return (a===""||b===""||b===0)?"":a/b*100};
+const PE = [{k:"pr",l:"Programadas",ty:"num"},{k:"ej",l:"Ejecutadas",ty:"num"},{k:"pc",l:"% cumplimiento",ty:"calc",f:r=>PC(r.ej,r.pr)}];
+const PEO = [...PE,{k:"obs",l:"Resultado / observación",ty:"text"}];
+const rows = (arr)=>arr.map((x,i)=>Array.isArray(x)?{k:"r"+i,l:x[0],...x[1]}:{k:"r"+i,l:x});
+const IND = [{k:"meta",l:"Meta",ty:"meta"},{k:"res",l:"Resultado",ty:"res"}];
+const OBJ = [
+ ["Reducir la ocurrencia de incidentes y accidentes de trabajo mediante controles operacionales, inspecciones y fortalecimiento de la cultura de seguridad.",""],
+ ["Minimizar las consecuencias derivadas de los accidentes de trabajo mediante la intervención oportuna de peligros y riesgos laborales.",""],
+ ["Identificar, evaluar y controlar oportunamente los peligros y riesgos asociados a las actividades de la organización.","100%"],
+ ["Asegurar el cumplimiento de la legislación vigente aplicable al SG-SSTA.","95%"],
+ ["Fortalecer las competencias de los trabajadores mediante programas de capacitación, entrenamiento e inducción.","95%"],
+ ["Gestionar oportunamente los casos médicos y fortalecer las actividades de promoción y prevención en salud.","100%"],
+ ["Reducir las causas de ausentismo asociadas a condiciones de salud mediante acciones preventivas.","≥ 5 %"],
+ ["Garantizar la capacidad de respuesta efectiva ante situaciones de emergencia.","100%"],
+ ["Promover la participación activa de los trabajadores en el SG-SSTA.","95%"],
+ ["Mantener el SG-SSTA alineado con los requisitos de la Resolución 0312 de 2019 y el Decreto 1072 de 2015.","95%"]
+];
+const S = [
+ {id:"s1",t:"1. Información general",b:[{k:"inf",ty:"info",f:[["proceso","Proceso / Área"],["responsable","Responsable"],["cargo","Cargo"],["periodo","Período evaluado"],["fecha","Fecha de presentación","date"],["trab","Número de trabajadores del área","num"]]}]},
+ {id:"s2",t:"2. Gestión del plan de trabajo anual SG-SSTA",b:[
+   {k:"sop2",ty:"checks",h:"Documentos de soporte",items:["Plan de Trabajo Anual SSTA, PESV","Cronograma","Evidencias de ejecución","Seguimientos realizados"]},
+   {k:"plan",ty:"dyn",h:"Actividades del plan",c:[{k:"act",l:"Actividad programada",ty:"text"},{k:"est",l:"Estado",ty:"sel",o:["Ejecutada","Parcial","Pendiente"]},{k:"pct",l:"% cumplimiento",ty:"pct"},{k:"obs",l:"Observaciones",ty:"text"}]}]},
+ {id:"s3",t:"3. Cumplimiento de objetivos, metas e indicadores",b:[
+   {k:"obj",ty:"grid",h:"Objetivos SG-SSTA y PESV",r:OBJ.map((o,i)=>({k:"o"+i,l:o[0],meta:o[1]})),c:[{k:"meta",l:"Meta",ty:"meta"},{k:"res",l:"Resultado",ty:"text"},{k:"cum",l:"% cumplimiento",ty:"pct"}]},
+   {k:"ie",ty:"grid",h:"Indicadores de estructura",c:IND,r:[{k:"rec",l:"Recursos asignados SSTA (% ejecución presupuesto)",auto:"rec"},{k:"leg",l:"Cumplimiento legal SSTA",meta:"95%",auto:"leg"}]},
+   {k:"ip",ty:"grid",h:"Indicadores de proceso",c:IND,r:[{k:"cap",l:"Capacitaciones ejecutadas",meta:"95%",auto:"cap"},{k:"ins",l:"Inspecciones realizadas",meta:"95%",auto:"ins"},{k:"acc",l:"Acciones correctivas cerradas",auto:"acc"}]},
+   {k:"ir",ty:"grid",h:"Indicadores de resultado (Res. 0312 de 2019, art. 30)",c:IND,r:[{k:"fre",l:"Frecuencia AT",auto:"fre",low:1},{k:"sev",l:"Severidad AT",auto:"sev",low:1},{k:"aus",l:"Ausentismo (%)",auto:"aus",low:1},{k:"inc",l:"Incidentes reportados",auto:"inc"},{k:"el",l:"Enfermedades laborales",auto:"el",low:1}]},
+   {k:"iv",ty:"grid",h:"Indicadores PESV (deja vacío si no aplica)",c:IND,r:rows([["Tasa de siniestros viales por nivel de pérdida",{agg:"wavg",low:1}],["Costos de siniestros viales por nivel de pérdida ($)",{agg:"sum",low:1}],["Riesgos de seguridad vial identificados",{agg:"sum"}],["Gestión de riesgos viales (%)",{agg:"wavg"}],["Cumplimiento metas PESV (%)",{agg:"wavg"}],["Cumplimiento de actividades plan anual PESV (%)",{agg:"wavg"}],["% exceso jornadas laborales conductores",{agg:"wavg",low:1}],["Cobertura programa de gestión de velocidad (%)",{agg:"wavg"}],["Excesos de límite de velocidad",{agg:"sum",low:1}],["Inspecciones diarias preoperacionales (%)",{agg:"wavg"}],["Cumplimiento plan de mantenimiento preventivo de vehículos (%)",{agg:"wavg"}],["Cumplimiento plan de formación en seguridad vial (%)",{agg:"wavg"}],["Cobertura plan de formación en seguridad vial (%)",{agg:"wavg"}],["No conformidades de auditoría cerradas (%)",{agg:"wavg"}]])}]},
+ {id:"s4",t:"4. Gestión de peligros y riesgos",b:[
+   {k:"sop4",ty:"checks",h:"Soportes requeridos",items:["Matriz IPVR actualizada","Gestión del cambio","Inspecciones de seguridad","Reporte de actos y condiciones inseguras"]},
+   {k:"rie",ty:"grid",h:"Resultados",r:rows(["Riesgos identificados durante el período","Riesgos actualizados","Controles implementados","Riesgos críticos intervenidos"]),c:[{k:"sst",l:"Peligros y riesgos SST",ty:"num"},{k:"svi",l:"Riesgos de seguridad vial identificados",ty:"num"},{k:"gvi",l:"Gestión de riesgos viales",ty:"num"}]}]},
+ {id:"s5",t:"5. Cumplimiento legal y otros requisitos",b:[
+   {k:"sop5",ty:"checks",h:"Soportes requeridos",items:["Matriz legal actualizada","Evaluación de cumplimiento legal"]},
+   {k:"leg",ty:"grid",h:"Evaluación",r:rows(["Decreto 1072 de 2015","Resolución 0312 de 2019","Resolución 1401 de 2007","Resolución 2013 de 1986","Resolución 40595 de 2022","Normatividad aplicable al proceso"]),c:[{k:"est",l:"Estado",ty:"sel",o:["Cumple","No cumple","No aplica"]},{k:"obs",l:"Observaciones",ty:"text"}]}]},
+ {id:"s6",t:"6. Gestión de incidentes, accidentes y enfermedades laborales",b:[
+   {k:"ev",ty:"grid",h:"Eventos del período",r:[{k:"inc",l:"Incidentes reportados"},{k:"at",l:"Accidentes de trabajo"},{k:"el",l:"Enfermedades laborales"},{k:"sv",l:"Siniestros viales"},{k:"inv",l:"Investigaciones realizadas"},{k:"invc",l:"Investigaciones cerradas"},{k:"dat",l:"Días de incapacidad por accidente de trabajo",base:1},{k:"dca",l:"Días cargados (AT graves o mortales)",base:1}],c:[{k:"n",l:"Cantidad",ty:"num"}]},
+   {k:"causas",ty:"text",h:"Principales causas identificadas"},{k:"accimp",ty:"text",h:"Acciones implementadas"}]},
+ {id:"s7",t:"7. Gestión de casos médicos",b:[
+   {k:"sop7",ty:"checks",h:"Documentos de soporte",items:["Conceptos médicos ocupacionales","Restricciones médicas","Recomendaciones médico-laborales","Seguimiento de ausentismo","Reportes de ARL","Seguimiento a reintegros y reubicaciones","Matriz de seguimiento de exámenes médicos"]},
+   {k:"cas",ty:"grid",h:"Estado de los casos médicos",r:rows(["Trabajadores con restricciones médicas vigentes","Trabajadores con recomendaciones médicas activas","Casos de reintegro laboral","Casos de reubicación laboral","Casos gestionados con ARL","Casos cerrados durante el período","Casos abiertos al cierre del período"]),c:[{k:"n",l:"Cantidad",ty:"num"}]},
+   {k:"emo",ty:"grid",h:"Exámenes médicos ocupacionales",r:rows(["Ingreso","Periódicos","Egreso","Post incapacidad"]),c:[{k:"pr",l:"Programados",ty:"num"},{k:"ej",l:"Realizados",ty:"num"},{k:"pc",l:"% cumplimiento",ty:"calc",f:r=>PC(r.ej,r.pr)}]},
+   {k:"aus",ty:"grid",h:"Ausentismo",r:[{k:"ninc",l:"Número de incapacidades"},{k:"dinc",l:"Días de incapacidad (total)",base:1},{k:"ec",l:"Ausentismo por enfermedad común (días)"},{k:"el",l:"Ausentismo por enfermedad laboral (días)"},{k:"at",l:"Ausentismo por accidente de trabajo (días)"},{k:"dpr",l:"Días de trabajo programados en el período",base:1}],c:[{k:"n",l:"Resultado",ty:"num"}]},
+   {k:"pve",ty:"grid",h:"Programas de vigilancia epidemiológica",r:rows(["Riesgo osteomuscular","Riesgo psicosocial","Riesgo auditivo","Riesgo respiratorio","Otros"]),c:[{k:"cas",l:"Casos identificados",ty:"num"},{k:"seg",l:"Seguimientos realizados",ty:"num"},{k:"est",l:"Estado",ty:"text"}]},
+   {k:"rmo",ty:"grid",h:"Cumplimiento de recomendaciones médico-ocupacionales por reintegro y reincorporación",r:rows(["Implementadas","En proceso","Pendientes"]),c:[{k:"n",l:"Cantidad",ty:"num"}]},
+   {k:"salud",ty:"text",h:"Análisis del comportamiento de la salud de los trabajadores"}]},
+ {id:"s8",t:"8. Inspecciones y observaciones de seguridad",b:[{k:"ins",ty:"grid",r:rows(["Locativas","Equipos","Herramientas","Vehículos","EPP"]),c:PE}]},
+ {id:"s9",t:"9. Capacitación, inducción y reinducción",b:[{k:"cap",ty:"grid",r:rows(["Inducción","Reinducción","Capacitación SSTA","Capacitación seguridad vial","Simulacros"]),c:PE},{k:"efic",ty:"text",h:"Evaluación de eficacia"}]},
+ {id:"s10",t:"10. COPASST, Comité de Convivencia y participación de los trabajadores",b:[{k:"par",ty:"grid",r:rows(["Reuniones COPASST realizadas","Reuniones CCL realizadas","Reuniones de seguridad vial realizadas","Recomendaciones implementadas","Reportes de actos y condiciones inseguras","Mejoras propuestas por trabajadores"]),c:PEO}]},
+ {id:"s11",t:"11. Preparación y respuesta ante emergencias",b:[{k:"eme",ty:"grid",r:rows(["Simulacros realizados","Brigadistas activos","Inspección de equipos de emergencia","Hallazgos identificados"]),c:PEO}]},
+ {id:"s12",t:"12. Auditorías y autoevaluaciones",b:[{k:"aud",ty:"grid",r:[{k:"r0",l:"Auditorías internas realizadas"},{k:"r1",l:"Hallazgos identificados"},{k:"r2",l:"No conformidades"},{k:"r3",l:"Oportunidades de mejora"},{k:"r4",l:"Resultado autoevaluación Res. 0312 (%)",agg:"wavg"}],c:[{k:"n",l:"Resultado",ty:"num"}]}]},
+ {id:"s13",t:"13. Acciones correctivas, preventivas y de mejora",b:[{k:"acc",ty:"grid",r:rows(["Auditorías","Accidentes","Inspecciones","COPASST","Requisitos legales"]),c:[{k:"ab",l:"Abiertas (generadas)",ty:"num"},{k:"ce",l:"Cerradas",ty:"num"},{k:"pe",l:"Pendientes",ty:"num"},{k:"pc",l:"% cierre",ty:"calc",f:r=>PC(r.ce,r.ab)}]}]},
+ {id:"s14",t:"14. Recursos del SG-SSTA",b:[{k:"rec",ty:"grid",r:rows(["Capacitaciones","EPP","Exámenes médicos","Emergencias","Señalización","PESV"]),c:[{k:"pr",l:"Presupuestado ($)",ty:"money"},{k:"ej",l:"Ejecutado ($)",ty:"money"},{k:"pc",l:"% ejecución",ty:"calc",f:r=>PC(r.ej,r.pr)}]}]},
+ {id:"s15",t:"15. Fortalezas, dificultades y oportunidades de mejora",b:[{k:"fort",ty:"list",h:"Fortalezas"},{k:"difi",ty:"list",h:"Dificultades"},{k:"opor",ty:"list",h:"Oportunidades de mejora"}]},
+ {id:"s16",t:"16. Necesidades de recursos y compromisos",b:[{k:"com",ty:"dyn",h:"Compromisos",c:[{k:"acc",l:"Acción de mejora",ty:"text"},{k:"res",l:"Responsable",ty:"text"},{k:"fec",l:"Fecha compromiso",ty:"date"}]},{k:"recreq",ty:"text",h:"Recursos requeridos"}]},
+ {id:"s17",t:"17. Conclusiones del responsable del proceso",b:[{k:"concl",ty:"text"}]}
+];
+const BL = S.flatMap(s=>s.b);
+const BK = Object.fromEntries(BL.map(b=>[b.k,b]));
+
+/* ======== 4. UTILIDADES ======== */
+const $ = s=>document.querySelector(s);
+const esc = v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function N(v){if(v===""||v==null)return "";const n=typeof v==="number"?v:parseFloat(String(v).replace(/\./g,"").replace(",","."));return isFinite(n)?n:""}
+const nf = (v,d=1)=>v===""?"—":Number(v).toLocaleString("es-CO",{maximumFractionDigits:d});
+const pf = v=>v===""?"—":nf(v,1)+" %";
+const mf = v=>v===""?"—":"$ "+Number(v).toLocaleString("es-CO",{maximumFractionDigits:0});
+const today = ()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const fdate = ts=>ts?new Date(ts).toLocaleString("es-CO",{dateStyle:"medium",timeStyle:"short"}):"—";
+function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),3200)}
+const EST = {sin:"Sin iniciar",borrador:"Borrador",enviado:"Enviado",aprobado:"Aprobado",devuelto:"Devuelto"};
+const pill = e=>`<span class="pill e-${e}">${EST[e]||e}</span>`;
+const ss={get:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}}};
+const isSuper = e=>String(e||"").toLowerCase()===SUPERADMIN;
+
+/* ======== 5. ALMACENAMIENTO (Firebase o demostración) ======== */
+function fbStore(){
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const auth=firebase.auth(), fs=firebase.firestore();
+  let pendingName="";
+  return {
+    onUser(cb){auth.onAuthStateChanged(async u=>{
+      if(!u)return cb(null);
+      try{const ref=fs.doc("usuarios/"+u.uid);const s=await ref.get();let p;
+        if(!s.exists){p={nombre:pendingName||u.displayName||u.email,email:u.email,rol:isSuper(u.email)?"admin":"pendiente",centros:[],creado:Date.now()};await ref.set(p)}else p=s.data();
+        if(isSuper(u.email))p={...p,rol:"admin"};cb({uid:u.uid,...p});
+      }catch(e){toast("No fue posible leer tu perfil: "+e.message);cb(null)}})},
+    login:(e,p)=>auth.signInWithEmailAndPassword(e,p),
+    register:async(n,e,p)=>{pendingName=n;const c=await auth.createUserWithEmailAndPassword(e,p);await c.user.updateProfile({displayName:n})},
+    reset:e=>auth.sendPasswordResetEmail(e),
+    logout:()=>auth.signOut(),
+    async getCatalog(){const s=await fs.doc("config/catalogo").get();return s.exists?s.data():null},
+    saveCatalog:c=>fs.doc("config/catalogo").set(c),
+    async listReports(a){const q=await fs.collection("informes").where("anio","==",a).get();return q.docs.map(d=>d.data())},
+    saveReport:r=>fs.doc(`informes/${r.anio}_${r.centro}`).set(r),
+    async getRev(id){const s=await fs.doc("revisiones/"+id).get();return s.exists?s.data():null},
+    saveRev:(id,d)=>fs.doc("revisiones/"+id).set(d),
+    async listUsers(){const q=await fs.collection("usuarios").get();return q.docs.map(d=>({uid:d.id,...d.data()}))},
+    saveUser:(uid,d)=>fs.doc("usuarios/"+uid).update(d)
+  };
+}
+function demoStore(){
+  const K="anava-informe-hseq-demo";let db;
+  try{db=JSON.parse(localStorage.getItem(K)||"null")}catch(e){}
+  if(!db){db={cat:null,inf:{},rev:{},users:{demo:{nombre:"Usuario demostración",email:SUPERADMIN,rol:"admin",centros:[]}}};seedDemo(db)}
+  const save=()=>{try{localStorage.setItem(K,JSON.stringify(db))}catch(e){}};
+  const cl=o=>JSON.parse(JSON.stringify(o));
+  return {
+    onUser(cb){setTimeout(()=>cb({uid:"demo",...db.users.demo}),50)},
+    login:async()=>{},register:async()=>{},reset:async()=>{},logout:async()=>{toast("En modo demostración no hay cierre de sesión")},
+    getCatalog:async()=>cl(db.cat),saveCatalog:async c=>{db.cat=cl(c);save()},
+    listReports:async a=>Object.values(db.inf).filter(r=>r.anio===a).map(cl),
+    saveReport:async r=>{db.inf[r.anio+"_"+r.centro]=cl(r);save()},
+    getRev:async id=>cl(db.rev[id]||null),saveRev:async(id,d)=>{db.rev[id]=cl(d);save()},
+    listUsers:async()=>Object.entries(db.users).map(([uid,u])=>({uid,...cl(u)})),
+    saveUser:async(uid,d)=>{Object.assign(db.users[uid],d);save()}
+  };
+}
+function seedDemo(db){
+  const y=new Date().getFullYear();let s=7;const R=(a,b)=>{s=(s*9301+49297)%233280;return Math.round(a+(s/233280)*(b-a))};
+  const mk=(c,e,trab,est)=>{const d={inf:{proceso:"Operaciones logísticas",responsable:"Ejemplo responsable "+c,cargo:"Profesional HSEQ",periodo:"Enero – diciembre "+y,fecha:y+"-12-15",trab}};
+    d.sop2={0:{ok:true},1:{ok:true},2:{ok:R(0,1)===1},3:{ok:true}};
+    d.plan=[{act:"Inspecciones planeadas",est:"Ejecutada",pct:100},{act:"Simulacro de evacuación",est:"Parcial",pct:R(50,90)},{act:"Campaña de orden y aseo",est:"Ejecutada",pct:100}];
+    d.obj={};OBJ.forEach((o,i)=>d.obj["o"+i]={cum:R(78,100)});
+    d.ev={inc:{n:R(2,12)},at:{n:R(0,4)},el:{n:0},sv:{n:R(0,2)},inv:{n:R(1,5)},invc:{n:R(1,4)},dat:{n:R(0,40)},dca:{n:0}};
+    d.causas="Ejemplo: falta de verificación previa en maniobras de cargue.";d.accimp="Ejemplo: refuerzo de charlas de 5 minutos y verificación preoperacional.";
+    d.aus={ninc:{n:R(5,30)},dinc:{n:R(20,120)},ec:{n:R(15,90)},el:{n:0},at:{n:R(0,40)},dpr:{n:trab*288}};
+    d.ins={};["r0","r1","r2","r3","r4"].forEach(k=>{const p=R(10,24);d.ins[k]={pr:p,ej:R(p-4,p)}});
+    d.cap={};["r0","r1","r2","r3","r4"].forEach(k=>{const p=R(4,12);d.cap[k]={pr:p,ej:R(p-2,p)}});
+    d.leg={};["r0","r1","r2","r3","r4","r5"].forEach((k,i)=>d.leg[k]={est:i===4?"No aplica":(R(0,6)===0?"No cumple":"Cumple")});
+    d.acc={};["r0","r1","r2","r3","r4"].forEach(k=>{const a=R(1,8),c=R(0,a);d.acc[k]={ab:a,ce:c,pe:a-c}});
+    d.rec={};["r0","r1","r2","r3","r4","r5"].forEach(k=>{const p=R(2,15)*1e6;d.rec[k]={pr:p,ej:Math.round(p*R(60,105)/100)}});
+    d.aud={r0:{n:1},r1:{n:R(2,8)},r2:{n:R(0,3)},r3:{n:R(1,5)},r4:{n:R(82,97)}};
+    d.fort=["Ejemplo: compromiso del líder de operación","Ejemplo: reporte oportuno de ACIS"];d.difi=["Ejemplo: rotación del personal HSEQ"];d.opor=["Ejemplo: digitalizar inspecciones"];
+    d.com=[{acc:"Ejemplo: cerrar acciones pendientes de auditoría",res:"Líder HSEQ "+c,fec:(y+1)+"-03-31"}];
+    d.concl="Ejemplo de conclusión del responsable del centro.";
+    db.inf[y+"_"+c]={anio:y,centro:c,empresa:e,estado:est,data:d,completitud:0,actualizado:Date.now(),actualizadoPor:"Demostración",historial:[]};
+  };
+  mk("parquiamerica","LOG",48,"aprobado");mk("yara-ppp","LOG",62,"enviado");mk("argos","LOG",35,"borrador");mk("pmi-bogota","TRA",80,"enviado");mk("zf-pacifico","FZ",22,"enviado");
+}
+
+/* ======== 6. CÁLCULOS ======== */
+const g=(d,b,r,c)=>{const x=d?.[b];return r==null?x:x?.[r]?.[c]};
+const sumC=(d,b,c)=>{let t="";const o=d?.[b]||{};for(const k in o){const v=N(o[k]?.[c]);if(v!=="")t=(t===""?0:t)+v}return t};
+function selCount(d,b,c,val){let n=0;const o=d?.[b]||{};for(const k in o){const v=o[k]?.[c];if(v&&typeof v==="object")n+=v[val]||0;else if(v===val)n++}return n}
+function auto(key,d){
+  const trab=N(d?.inf?.trab);
+  switch(key){
+    case "rec":return PC(sumC(d,"rec","ej"),sumC(d,"rec","pr"));
+    case "leg":{const c=selCount(d,"leg","est","Cumple"),n=selCount(d,"leg","est","No cumple");return c+n?c/(c+n)*100:""}
+    case "cap":return PC(sumC(d,"cap","ej"),sumC(d,"cap","pr"));
+    case "ins":return PC(sumC(d,"ins","ej"),sumC(d,"ins","pr"));
+    case "acc":return PC(sumC(d,"acc","ce"),sumC(d,"acc","ab"));
+    case "fre":{const at=N(g(d,"ev","at","n"));return at===""||!trab?"":at/trab*100}
+    case "sev":{const a=N(g(d,"ev","dat","n")),b=N(g(d,"ev","dca","n"));return (a===""&&b==="")||!trab?"":((a||0)+(b||0))/trab*100}
+    case "aus":return PC(g(d,"aus","dinc","n"),g(d,"aus","dpr","n"));
+    case "inc":return N(g(d,"ev","inc","n"));
+    case "el":return N(g(d,"ev","el","n"));
+  }return ""
+}
+const isPctRow=r=>["rec","leg","cap","ins","acc","aus"].includes(r.auto)||/\(%\)|%/.test(r.l);
+function completeness(d){let t=0,f=0;const fill=v=>{t++;if(v!==""&&v!=null&&v!==false)f++};
+  for(const b of BL){
+    if(b.ty==="info")b.f.forEach(x=>fill(d?.inf?.[x[0]]));
+    else if(b.ty==="checks")b.items.forEach((x,i)=>fill(d?.[b.k]?.[i]?.ok||""));
+    else if(b.ty==="grid"&&b.k!=="iv")b.r.forEach(r=>{if(r.auto)return;b.c.forEach(c=>{if(["calc","meta"].includes(c.ty)||c.k==="obs"||(c.ty==="text"&&b.k!=="obj"))return;fill(d?.[b.k]?.[r.k]?.[c.k])})});
+    else if(b.ty==="dyn")fill((d?.[b.k]||[]).some(x=>x&&(x.act||x.acc))?1:"");
+    else if(b.ty==="text")fill(d?.[b.k]);
+    else if(b.ty==="list")fill((d?.[b.k]||[]).some(Boolean)?1:"");
+  }return t?Math.round(f/t*100):0}
+function aggregate(reps){
+  const out={_n:reps.length,inf:{}};const W=reps.map(r=>N(r.data?.inf?.trab)||0);
+  out.inf.trab=W.reduce((a,b)=>a+b,0);
+  const wavg=vals=>{let s=0,w=0,n=0,s2=0;vals.forEach((v,i)=>{v=N(v);if(v==="")return;n++;s2+=v;if(W[i]){s+=v*W[i];w+=W[i]}});return n?(w?s/w:s2/n):""};
+  const sum=vals=>{let t="";vals.forEach(v=>{v=N(v);if(v!=="")t=(t===""?0:t)+v});return t};
+  const txt=vals=>vals.map((v,i)=>({c:reps[i]._nom,v})).filter(x=>x.v&&String(x.v).trim());
+  for(const b of BL){
+    const D=reps.map(r=>r.data?.[b.k]);
+    if(b.ty==="checks"){out[b.k]={};b.items.forEach((x,i)=>out[b.k][i]={n:D.filter(o=>o?.[i]?.ok).length})}
+    else if(b.ty==="grid"){out[b.k]={};for(const r of b.r){const o={};for(const c of b.c){
+      const vals=D.map(x=>x?.[r.k]?.[c.k]);
+      if(c.ty==="calc"||c.ty==="meta")continue;
+      if(c.ty==="sel"){const cnt={};vals.forEach(v=>{if(v)cnt[v]=(cnt[v]||0)+1});o[c.k]=cnt}
+      else if(c.ty==="text")o[c.k]=txt(vals);
+      else if(c.ty==="pct"||(c.ty==="res"&&r.agg==="wavg")||r.agg==="wavg")o[c.k]=wavg(vals);
+      else o[c.k]=sum(vals)}
+      out[b.k][r.k]=o}}
+    else if(b.ty==="dyn")out[b.k]=reps.flatMap(r=>(r.data?.[b.k]||[]).filter(x=>x&&Object.values(x).some(Boolean)).map(x=>({...x,_c:r._nom})));
+    else if(b.ty==="text")out[b.k]=txt(D);
+    else if(b.ty==="list")out[b.k]=reps.map(r=>({c:r._nom,v:(r.data?.[b.k]||[]).filter(Boolean)})).filter(x=>x.v.length);
+  }return out}
+function metaNum(m){const x=String(m||"").match(/([\d.,]+)/);return x?N(x[1]):""}
+function sem(v,meta,low){v=N(v);if(v==="")return"";const m=metaNum(meta);let c;
+  if(m!==""){c=low?(v<=m?"ok":v<=m*1.2?"w":"b"):(v>=m?"ok":v>=m*0.85?"w":"b")}else if(meta===null){c=v>=95?"ok":v>=80?"w":"b"}else return"";
+  return `<i class="sem s-${c}"></i>`}
+
+/* ======== 7. ESTADO Y ARRANQUE ======== */
+const st={user:null,cat:null,anio:new Date().getFullYear(),reps:{},draft:null,dirty:false,view:"inicio"};
+const Store=DEMO?demoStore():fbStore();
+const centro=id=>st.cat.centros.find(c=>c.id===id);
+const empresa=id=>st.cat.empresas.find(e=>e.id===id);
+const isAdmin=()=>st.user?.rol==="admin";
+const myCentros=()=>st.cat.centros.filter(c=>c.activo&&(isAdmin()||(st.user.rol==="centro"&&(st.user.centros||[]).includes(c.id))));
+const estado=id=>st.reps[id]?.estado||"sin";
+
+{const sel=$("#anio"),y=Math.max(new Date().getFullYear(),ANIO0);for(let a=y+5;a>=ANIO0;a--)sel.add(new Option(a,a));sel.value=y;st.anio=y}
+if(DEMO)$("#demo").classList.remove("hide");
+
+Store.onUser(async u=>{
+  st.user=u;
+  if(!u){$("#app").classList.add("hide");$("#login").classList.remove("hide");return}
+  $("#login").classList.add("hide");$("#app").classList.remove("hide");
+  $("#uname").textContent=u.nombre||u.email;
+  try{st.cat=(await Store.getCatalog())||JSON.parse(JSON.stringify(CAT0))}catch(e){st.cat=JSON.parse(JSON.stringify(CAT0))}
+  await loadReps();route();
+});
+async function loadReps(){
+  st.reps={};if(!["admin","lector","centro"].includes(st.user.rol))return;
+  const v=$("#view");const t=setTimeout(()=>{v.innerHTML='<p class="muted">Cargando… la conexión está lenta.</p>'},10000);
+  try{(await Store.listReports(st.anio)).forEach(r=>st.reps[r.centro]=r)}catch(e){toast("Error al cargar informes: "+e.message)}finally{clearTimeout(t)}
+}
+$("#anio").addEventListener("change",async e=>{if(st.dirty&&!(await saveDraft()))return;st.anio=+e.target.value;st.draft=null;await loadReps();route()});
+$("#out").onclick=()=>Store.logout();
+window.addEventListener("hashchange",route);
+
+/* ---- Login ---- */
+let regMode=false;
+$("#lreg").onclick=e=>{e.preventDefault();regMode=!regMode;$("#lnw").classList.toggle("hide",!regMode);$("#lb").textContent=regMode?"Crear cuenta":"Ingresar";e.target.textContent=regMode?"Ya tengo cuenta":"Crear cuenta"};
+$("#lrst").onclick=async e=>{e.preventDefault();const m=$("#le").value.trim();if(!m)return $("#lmsg").textContent="Escribe tu correo y vuelve a pulsar.";
+  try{await Store.reset(m);$("#lmsg").textContent="Te enviamos un correo para restablecer la contraseña."}catch(x){$("#lmsg").textContent=x.message}};
+$("#lf").addEventListener("submit",async e=>{e.preventDefault();$("#lmsg").textContent="";const m=$("#le").value.trim(),p=$("#lp").value;
+  try{if(regMode){const n=$("#ln").value.trim();if(!n)return $("#lmsg").textContent="Escribe tu nombre.";await Store.register(n,m,p)}else await Store.login(m,p)}
+  catch(x){$("#lmsg").textContent=x.code==="auth/invalid-credential"?"Correo o contraseña incorrectos.":x.message}});
+
+function route(){
+  if(!st.user)return;
+  const h=(location.hash||"#inicio").slice(1);
+  const tabs=[["inicio","Tablero"]];
+  if(isAdmin()||st.user.rol==="centro")tabs.push(["cargar","Cargar informe"]);
+  if(["admin","lector","centro"].includes(st.user.rol))tabs.push(["informes","Informes"]);
+  if(isAdmin())tabs.push(["admin","Administración"]);
+  const prev=st.view;
+  st.view=tabs.some(t=>t[0]===h.split("-")[0])?h:"inicio";
+  $("#nav").innerHTML=tabs.map(([k,l])=>`<a href="#${k}" class="${st.view.startsWith(k)?"on":""}">${l}</a>`).join("");
+  if(st.user.rol==="pendiente"){$("#view").innerHTML=`<div class="card" style="max-width:640px"><h1 style="font-size:22px;margin-top:0">Tu cuenta está pendiente de aprobación</h1><p>La Coordinación HSEQ debe asignarte un rol y tus centros de trabajo. Cuando lo haga, vuelve a ingresar.</p><p class="muted">Correo registrado: ${esc(st.user.email)}</p></div>`;return}
+  if(prev!==st.view)window.scrollTo(0,0);
+  ({inicio:vInicio,cargar:vCargar,informes:vInformes,admin:vAdmin})[st.view.split("-")[0]]();
+}
+</script>
+
+<script>
+{
+/* ======== 8. VISTA: TABLERO ======== */
+window.vInicio=function(){
+  const C=st.cat.centros.filter(c=>c.activo);const cnt=k=>C.filter(c=>estado(c.id)===k).length;
+  const trab=C.reduce((a,c)=>a+(N(st.reps[c.id]?.data?.inf?.trab)||0),0);
+  const mine=new Set(myCentros().map(c=>c.id));
+  $("#view").innerHTML=`<h1 style="font-size:28px;margin:4px 0 2px">Informe anual HSEQ ${st.anio}</h1>
+  <div class="muted">Estado del cargue por centro de trabajo · rendición de cuentas (Decreto 1072 de 2015, art. 2.2.4.6.8) e insumo de la revisión por la dirección</div>
+  <div class="kpis">
+    <div class="kpi"><b>${cnt("enviado")+cnt("aprobado")} / ${C.length}</b><span>centros con informe enviado o aprobado</span></div>
+    <div class="kpi"><b>${cnt("aprobado")}</b><span>aprobados por HSEQ</span></div>
+    <div class="kpi"><b>${cnt("borrador")+cnt("devuelto")}</b><span>en borrador o devueltos</span></div>
+    <div class="kpi"><b>${cnt("sin")}</b><span>sin iniciar</span></div>
+    <div class="kpi"><b>${nf(trab,0)}</b><span>trabajadores reportados</span></div>
+  </div>
+  ${st.cat.empresas.map(e=>{const cs=C.filter(c=>c.empresa===e.id);if(!cs.length)return"";
+    return `<section class="emp"><h2>${esc(e.nombre)}</h2><div class="scroll"><table class="ctab"><thead><tr><th>Centro de trabajo</th><th>Estado</th><th>Avance del formulario</th><th>Última actualización</th><th></th></tr></thead><tbody>
+    ${cs.map(c=>{const r=st.reps[c.id];const p=r?completeness(r.data):0;return `<tr><td><b>${esc(c.nombre)}</b><div class="muted" style="font-size:12px">${esc(c.ciudad||"")}</div></td><td>${pill(estado(c.id))}</td>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="bar" style="flex:1"><i style="width:${p}%"></i></div><span style="font-size:12px">${p}%</span></div></td>
+      <td style="font-size:12px">${r?esc(fdate(r.actualizado))+"<br><span class=muted>"+esc(r.actualizadoPor||"")+"</span>":"—"}</td>
+      <td><div class="acts">${mine.has(c.id)?`<a class="btn" href="#cargar-${c.id}">${r?"Abrir":"Iniciar"}</a>`:""}${r?`<a class="btn" href="#informes-c-${c.id}">Ver informe</a>`:""}</div></td></tr>`}).join("")}
+    </tbody></table></div></section>`}).join("")}`;
+};
+
+/* ======== 9. VISTA: CARGAR INFORME ======== */
+let timer=null;
+window.vCargar=function(){
+  const mine=myCentros();const want=st.view.split("-").slice(1).join("-");
+  const cid=mine.some(c=>c.id===want)?want:(st.draft?.centro&&mine.some(c=>c.id===st.draft.centro)?st.draft.centro:mine[0]?.id);
+  if(!cid){$("#view").innerHTML=`<div class="card">No tienes centros de trabajo asignados. Pide a la Coordinación HSEQ que te los asigne.</div>`;return}
+  if(!st.draft||st.draft.centro!==cid||st.draft.anio!==st.anio){
+    const c=centro(cid);const ex=st.reps[cid];
+    st.draft=ex?JSON.parse(JSON.stringify(ex)):{anio:st.anio,centro:cid,empresa:c.empresa,estado:"borrador",data:{inf:{periodo:"Enero – diciembre "+st.anio,fecha:today()},plan:[{}],com:[{}],fort:["","",""],difi:["","",""],opor:["","",""]},historial:[]};
+    st.dirty=false}
+  const d=st.draft,c=centro(cid),e=empresa(c.empresa);
+  const lock=!isAdmin()&&["enviado","aprobado"].includes(d.estado);
+  $("#view").innerHTML=`<div class="fhead"><h1>${esc(c.nombre)} <span class="muted" style="font-size:15px;font-weight:600">· ${esc(e?.nombre||"")} · ${st.anio}</span></h1>
+    <label style="max-width:300px">Cambiar centro <select id="csel">${mine.map(x=>`<option value="${x.id}" ${x.id===cid?"selected":""}>${esc(x.nombre)} (${esc(empresa(x.empresa)?.nombre.replace(/ S\.A\.S\./,"")||"")})</option>`).join("")}</select></label>
+    ${pill(d.estado)}</div>
+    ${lock?`<div class="card" style="border-color:var(--red);margin-bottom:14px">Este informe ya fue <b>${EST[d.estado].toLowerCase()}</b> y está bloqueado. Si necesitas ajustarlo, pide a HSEQ que lo devuelva.</div>`:""}
+    ${d.estado==="devuelto"&&d.nota?`<div class="card" style="border-color:var(--bad);margin-bottom:14px"><b>Devuelto por HSEQ:</b> ${esc(d.nota)}</div>`:""}
+    <div class="fwrap"><nav class="fidx">${S.map(s=>`<a href="#" data-go="${s.id}">${esc(s.t)}</a>`).join("")}</nav>
+    <div><fieldset id="frm" ${lock?"disabled":""} style="border:0;padding:0;margin:0">${S.map(s=>`<section class="sec" id="${s.id}"><h2>${esc(s.t)}</h2>${s.b.map(b=>blockForm(b,d.data,c,e)).join("")}</section>`).join("")}</fieldset>
+    <div class="savebar"><span id="sst" class="muted" style="flex:1;font-size:13px">${d.actualizado?"Guardado "+esc(fdate(d.actualizado)):"Sin guardar"}</span>
+      ${lock?"":`<button class="btn" id="bsave">Guardar borrador</button><button class="btn p" id="bsend">Enviar a HSEQ</button>`}
+      ${isAdmin()&&st.reps[cid]?`<button class="btn" id="bret">Devolver</button><button class="btn d" id="bapr">Aprobar</button>`:""}
+      <a class="btn" href="#informes-c-${cid}">Ver informe</a></div></div></div>`;
+  $("#csel").onchange=async ev=>{if(st.dirty&&!(await saveDraft()))return;location.hash="cargar-"+ev.target.value};
+  document.querySelectorAll("[data-go]").forEach(a=>a.onclick=ev=>{ev.preventDefault();document.getElementById(a.dataset.go).scrollIntoView({behavior:"smooth"})});
+  const frm=$("#frm");
+  frm.addEventListener("input",onInput);frm.addEventListener("change",onInput);frm.addEventListener("click",onClick);
+  $("#bsave")&&($("#bsave").onclick=()=>saveDraft(true));
+  $("#bsend")&&($("#bsend").onclick=()=>sendDraft());
+  $("#bapr")&&($("#bapr").onclick=()=>setEstado("aprobado"));
+  $("#bret")&&($("#bret").onclick=()=>{const n=document.createElement("div");n.className="card";n.style.cssText="position:fixed;inset:auto 12px 80px;max-width:520px;margin:auto;z-index:20;box-shadow:0 10px 40px #0004";
+    n.innerHTML=`<b>Motivo de la devolución</b><textarea id="rnota" style="margin:8px 0"></textarea><div class="acts"><button class="btn p" id="rok">Devolver informe</button><button class="btn" id="rno">Cancelar</button></div>`;document.body.append(n);
+    n.querySelector("#rno").onclick=()=>n.remove();n.querySelector("#rok").onclick=()=>{st.draft.nota=n.querySelector("#rnota").value.trim();n.remove();setEstado("devuelto")}});
+  refreshAuto();
+};
+function inp(b,r,c,ty,v,o){const a=`data-b="${b}" data-r="${r??""}" data-c="${c??""}"`;v=v??"";
+  if(ty==="sel")return `<select ${a}><option value=""></option>${o.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}</select>`;
+  if(ty==="text"||ty==="meta")return `<input ${a} value="${esc(v)}">`;
+  if(ty==="date")return `<input type="date" ${a} value="${esc(v)}">`;
+  return `<input type="number" inputmode="decimal" step="any" min="0" ${ty==="pct"?'max="100"':""} ${a} value="${esc(v)}">`}
+function blockForm(b,d,c,e){
+  const h=b.h?`<h3>${esc(b.h)}</h3>`:"";const v=d[b.k];
+  if(b.ty==="info")return `<div class="igrid"><label>Empresa<input value="${esc(e?.nombre||"")}" disabled></label><label>Centro de trabajo<input value="${esc(c.nombre)}" disabled></label>${b.f.map(f=>`<label>${esc(f[1])}${inp("inf","",f[0],f[2]||"text",v?.[f[0]])}</label>`).join("")}</div>`;
+  if(b.ty==="checks")return h+b.items.map((it,i)=>`<div class="chk"><input type="checkbox" data-b="${b.k}" data-r="${i}" data-c="ok" ${v?.[i]?.ok?"checked":""} aria-label="${esc(it)}"><span>${esc(it)}</span><input type="url" placeholder="Enlace a la evidencia (SharePoint)" data-b="${b.k}" data-r="${i}" data-c="link" value="${esc(v?.[i]?.link||"")}"></div>`).join("");
+  if(b.ty==="text")return h+`<textarea data-b="${b.k}" data-r="" data-c="">${esc(v||"")}</textarea>`;
+  if(b.ty==="list"){const L=(v&&v.length?v:["","",""]);return h+L.map((x,i)=>`<div style="display:flex;gap:8px;margin-bottom:6px"><span style="padding-top:8px">${i+1}.</span><input data-b="${b.k}" data-r="${i}" data-c="" value="${esc(x)}"></div>`).join("")+`<button type="button" class="btn" data-add="${b.k}">+ Agregar</button>`}
+  if(b.ty==="dyn"){const L=(v&&v.length?v:[{}]);return h+`<div class="scroll"><table class="ft"><thead><tr>${b.c.map(x=>`<th>${esc(x.l)}</th>`).join("")}<th></th></tr></thead><tbody>${L.map((row,i)=>`<tr>${b.c.map(x=>`<td>${inp(b.k,i,x.k,x.ty,row?.[x.k],x.o)}</td>`).join("")}<td><button type="button" class="btn" data-del="${b.k}" data-i="${i}" aria-label="Quitar fila">✕</button></td></tr>`).join("")}</tbody></table></div><button type="button" class="btn" data-add="${b.k}" style="margin-top:8px">+ Agregar fila</button>`}
+  if(b.ty==="grid")return h+`<div class="scroll"><table class="ft"><thead><tr><th>${b.k==="obj"?"Objetivo SG-SSTA, PESV":"Concepto"}</th>${b.c.map(x=>`<th>${esc(x.l)}</th>`).join("")}</tr></thead><tbody>${b.r.map(r=>`<tr><td>${esc(r.l)}${r.base?'<span class="base">Dato base para indicadores</span>':""}${r.auto?'<span class="base">Se calcula automáticamente</span>':""}</td>${b.c.map(x=>{
+      if(x.ty==="calc")return `<td class="auto" data-calc="${b.k}|${r.k}|${x.k}"></td>`;
+      if(x.ty==="meta")return `<td>${inp(b.k,r.k,"meta","meta",v?.[r.k]?.meta??r.meta??"")}</td>`;
+      if(x.ty==="res"&&r.auto)return `<td class="auto" data-auto="${r.auto}"></td>`;
+      return `<td>${inp(b.k,r.k,x.k,x.ty==="res"?"num":x.ty,v?.[r.k]?.[x.k],x.o)}</td>`}).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return "";
+}
+function onInput(ev){const t=ev.target;if(!t.dataset||t.dataset.b===undefined)return;const {b,r,c}=t.dataset;const d=st.draft.data;const blk=BK[b];
+  let val=t.type==="checkbox"?t.checked:t.value;
+  if(t.type==="number")val=val===""?"":Number(val);
+  if(blk&&(blk.ty==="dyn"||blk.ty==="list")){d[b]=d[b]||[];if(blk.ty==="list")d[b][+r]=val;else{d[b][+r]=d[b][+r]||{};d[b][+r][c]=val}}
+  else if(r===""&&c===""){d[b]=val}
+  else if(r===""){d[b]=d[b]||{};d[b][c]=val}
+  else{d[b]=d[b]||{};d[b][r]=d[b][r]||{};d[b][r][c]=val}
+  st.dirty=true;$("#sst").textContent="Cambios sin guardar…";refreshAuto();
+  clearTimeout(timer);timer=setTimeout(()=>saveDraft(),4000)}
+function onClick(ev){const a=ev.target.closest("[data-add],[data-del]");if(!a)return;const d=st.draft.data;
+  if(a.dataset.add){const k=a.dataset.add;d[k]=d[k]&&d[k].length?d[k]:(BK[k].ty==="list"?["","",""]:[{}]);d[k].push(BK[k].ty==="list"?"":{})}
+  else{const k=a.dataset.del;d[k]=(d[k]||[]).filter((x,i)=>i!==+a.dataset.i);if(!d[k].length)d[k]=[{}]}
+  st.dirty=true;const y=window.scrollY;vCargar();window.scrollTo(0,y)}
+function refreshAuto(){const d=st.draft.data;
+  document.querySelectorAll("[data-auto]").forEach(td=>{const r=BL.flatMap(b=>b.r||[]).find(x=>x.auto===td.dataset.auto);const v=auto(td.dataset.auto,d);td.textContent=isPctRow(r)?pf(v):nf(v,2)});
+  document.querySelectorAll("[data-calc]").forEach(td=>{const [b,r,c]=td.dataset.calc.split("|");const col=BK[b].c.find(x=>x.k===c);td.textContent=pf(col.f(d[b]?.[r]||{}))})}
+async function saveDraft(manual){
+  if(!st.draft)return true;clearTimeout(timer);
+  if(!isAdmin()&&["enviado","aprobado"].includes(st.draft.estado))return true;
+  const r=st.draft;r.data.inf=r.data.inf||{};
+  r.completitud=completeness(r.data);r.actualizado=Date.now();r.actualizadoPor=st.user.nombre||st.user.email;
+  try{await Store.saveReport(JSON.parse(JSON.stringify(r)));st.reps[r.centro]=JSON.parse(JSON.stringify(r));st.dirty=false;
+    const s=$("#sst");if(s)s.textContent="Guardado "+fdate(r.actualizado);if(manual)toast("Borrador guardado");return true}
+  catch(e){toast("No se pudo guardar: "+e.message);return false}}
+async function sendDraft(){const p=completeness(st.draft.data);
+  if(!N(st.draft.data.inf?.trab))return toast("Indica el número de trabajadores (sección 1) antes de enviar.");
+  if(p<60)return toast(`El formulario va en ${p} %. Completa al menos el 60 % antes de enviarlo.`);
+  if(st.draft.estado!=="borrador"&&st.draft.estado!=="devuelto"&&!isAdmin())return;
+  st.draft.estado="enviado";st.draft.historial=[...(st.draft.historial||[]),{e:"enviado",por:st.user.nombre||st.user.email,f:Date.now()}];
+  if(await saveDraft()){toast("Informe enviado a HSEQ");vCargar()}}
+async function setEstado(e){st.draft.estado=e;st.draft.historial=[...(st.draft.historial||[]),{e,por:st.user.nombre||st.user.email,f:Date.now(),nota:e==="devuelto"?st.draft.nota:""}];
+  if(await saveDraft()){toast("Estado: "+EST[e]);vCargar()}}
+window.saveDraft=saveDraft;
+}
+</script>
+
+<script>
+{
+/* ======== 10. VISTA: INFORMES ======== */
+let rev=null,revId="";
+window.vInforme=null;
+window.vInformes=async function(){
+  const parts=st.view.split("-");let sc=parts[1]||"g",sid=parts.slice(2).join("-");
+  const C=st.cat.centros.filter(c=>c.activo);
+  if(sc==="c"&&!centro(sid))sid=C[0]?.id;if(sc==="e"&&!empresa(sid))sid=st.cat.empresas[0].id;
+  const incB=ss.get("incB")==="1";
+  $("#view").innerHTML=`<div class="rctl">
+    <label>Alcance<select id="rsc"><option value="g">General Grupo ANAVA</option><option value="e">Por empresa</option><option value="c">Por centro de trabajo</option></select></label>
+    <label id="rsw">${sc==="g"?"":`${sc==="e"?"Empresa":"Centro"}<select id="rsid">${(sc==="e"?st.cat.empresas.map(e=>[e.id,e.nombre]):C.map(c=>[c.id,c.nombre+" · "+(empresa(c.empresa)?.nombre||"")])).map(([v,l])=>`<option value="${v}" ${v===sid?"selected":""}>${esc(l)}</option>`).join("")}</select>`}</label>
+    ${sc!=="c"?`<label style="display:flex;align-items:center;gap:8px;padding-bottom:10px"><input type="checkbox" id="rinc" style="width:20px;height:20px" ${incB?"checked":""}>Incluir borradores</label>`:""}
+    <button class="btn p" id="rpr" style="margin-left:auto">Imprimir / guardar PDF</button></div>
+    <div id="revEd"></div><div id="doc"></div>`;
+  $("#rsc").value=sc;
+  $("#rsc").onchange=e=>{location.hash="informes-"+e.target.value+(e.target.value==="g"?"":"-"+(e.target.value==="e"?st.cat.empresas[0].id:C[0].id))};
+  $("#rsid")&&($("#rsid").onchange=e=>location.hash=`informes-${sc}-${e.target.value}`);
+  $("#rinc")&&($("#rinc").onchange=e=>{ss.set("incB",e.target.checked?"1":"0");vInformes()});
+  $("#rpr").onclick=()=>window.print();
+  const ok=e=>["enviado","aprobado"].includes(e)||(incB&&["borrador","devuelto"].includes(e));
+  let pool,label;
+  if(sc==="c"){pool=st.reps[sid]?[{...st.reps[sid],_nom:centro(sid).nombre}]:[];label=centro(sid).nombre}
+  else{const cs=C.filter(c=>sc==="g"||c.empresa===sid);pool=cs.filter(c=>st.reps[c.id]&&ok(st.reps[c.id].estado)).map(c=>({...st.reps[c.id],_nom:c.nombre}));label=sc==="g"?"Grupo ANAVA":empresa(sid).nombre}
+  revId=`${st.anio}_${sc}_${sid||"general"}`;rev=null;
+  if(sc!=="c"){try{rev=await Store.getRev(revId)}catch(e){}}
+  if(!document.getElementById("doc"))return;
+  draw(sc,sid,label,pool);
+};
+function draw(sc,sid,label,pool){
+  const C=st.cat.centros.filter(c=>c.activo);
+  const scopeC=sc==="c"?[centro(sid)]:C.filter(c=>sc==="g"||c.empresa===sid);
+  const incl=new Set(pool.map(p=>p.centro));
+  const d=sc==="c"?(pool[0]?.data||{}):aggregate(pool);
+  const one=sc==="c";const rep=pool[0];
+  const em=one?empresa(centro(sid).empresa):sc==="e"?empresa(sid):null;
+  let H=`<article class="doc" id="docA"><table class="dh"><tr><td class="lg" rowspan="3">ANAVA</td><td class="tt" rowspan="3">INFORME ANUAL HSEQ ${st.anio}<br><span style="font-size:12px;font-weight:600">Rendición de cuentas y revisión por la dirección — ${esc(label)}</span></td><td>Código: DIR-P-01-02</td></tr><tr><td>Versión: 02</td></tr><tr><td>Generado: ${esc(new Date().toLocaleDateString("es-CO"))}</td></tr></table>`;
+  if(one&&!rep)H+=`<p><b>Este centro aún no ha iniciado el cargue de ${st.anio}.</b></p>`;
+  if(!one){const pend=scopeC.filter(c=>!incl.has(c.id));
+    H+=`<p class="note"><b>Centros consolidados (${incl.size} de ${scopeC.length}):</b> ${esc(pool.map(p=>p._nom).join(", ")||"ninguno")}.${pend.length?` <b>Sin informe incluido:</b> ${esc(pend.map(c=>c.nombre+" ("+(EST[estado(c.id)]||"").toLowerCase()+")").join(", "))}.`:""} Los conteos se suman; los porcentajes se ponderan por número de trabajadores; los indicadores de frecuencia, severidad y ausentismo se recalculan con los datos base consolidados.</p>`}
+  H+=`<h2>Introducción</h2><p>ANAVA considera prioritario controlar los riesgos que afectan la seguridad y la salud de sus trabajadores, así como sus recursos materiales y financieros. Este informe presenta la evolución, la efectividad y el cumplimiento de las actividades de Seguridad y Salud en el Trabajo, Ambiente y Seguridad Vial desarrolladas durante el año ${st.anio}.</p>
+  <h2>Objetivos</h2><ul class="ml"><li>Dar a conocer la gestión HSEQ del año ${st.anio}, en cumplimiento del Decreto 1072 de 2015.</li><li>Mejorar continuamente cada uno de los procesos del Sistema de Gestión de la Seguridad y Salud en el Trabajo (SG-SST).</li></ul>`;
+  if(!one)H+=summary(sc,sid,scopeC);
+  for(const s of S){H+=`<h2>${esc(s.t)}</h2>`;for(const b of s.b)H+=blockRep(b,d,one,{rep,em,label,sc,pool,scopeC})}
+  if(!one)H+=revBlock();
+  H+=`<div class="firm"><div>${one?esc(d.inf?.responsable||"Responsable del centro"):"Coordinador(a) HSEQ"}<br>${one?esc(d.inf?.cargo||""):"Elaboró"}</div><div>${one?"Revisó: Coordinación HSEQ":"Revisó y aprobó: Alta dirección"}</div></div></article>`;
+  $("#doc").innerHTML=H;
+  if(!one&&isAdmin())revEditor(sc,sid,label,pool);
+}
+function kpiRow(name,data,est){return {name,trab:data.inf?.trab,at:g(data,"ev","at","n"),fre:auto("fre",data),sev:auto("sev",data),aus:auto("aus",data),cap:auto("cap",data),ins:auto("ins",data),leg:auto("leg",data),acc:auto("acc",data),est}}
+function summary(sc,sid,scopeC){
+  const units=sc==="g"?st.cat.empresas.map(e=>{const p=scopeC.filter(c=>c.empresa===e.id&&st.reps[c.id]&&incOK(st.reps[c.id].estado)).map(c=>({...st.reps[c.id],_nom:c.nombre}));return p.length?kpiRow(e.nombre,aggregate(p),p.length+" de "+scopeC.filter(c=>c.empresa===e.id).length+" centros"):null}).filter(Boolean):[];
+  const cent=scopeC.filter(c=>st.reps[c.id]&&incOK(st.reps[c.id].estado)).map(c=>kpiRow(c.nombre,st.reps[c.id].data,EST[estado(c.id)]));
+  const tbl=(t,arr,first)=>arr.length?`<h3>${t}</h3><div class="scroll"><table class="rt"><thead><tr><th>${first}</th><th>Trab.</th><th>AT</th><th>Frecuencia AT</th><th>Severidad AT</th><th>Ausentismo</th><th>Capacitación</th><th>Inspecciones</th><th>Cumpl. legal</th><th>Cierre acciones</th><th>Estado</th></tr></thead><tbody>${arr.map(k=>`<tr><td>${esc(k.name)}</td><td class="n">${nf(k.trab,0)}</td><td class="n">${nf(k.at,0)}</td><td class="n">${nf(k.fre,2)}</td><td class="n">${nf(k.sev,2)}</td><td class="n">${pf(k.aus)}</td><td class="n">${sem(k.cap,"95%")}${pf(k.cap)}</td><td class="n">${sem(k.ins,"95%")}${pf(k.ins)}</td><td class="n">${sem(k.leg,"95%")}${pf(k.leg)}</td><td class="n">${pf(k.acc)}</td><td>${esc(k.est)}</td></tr>`).join("")}</tbody></table></div>`:"";
+  return `<h2>Resumen ejecutivo</h2>${tbl("Resultados por empresa",units,"Empresa")}${tbl("Resultados por centro de trabajo",cent,"Centro de trabajo")}${!units.length&&!cent.length?"<p>No hay informes enviados para consolidar.</p>":""}`}
+function incOK(e){return ["enviado","aprobado"].includes(e)||(ss.get("incB")==="1"&&["borrador","devuelto"].includes(e))}
+function cell(v,ty){
+  if(Array.isArray(v))return v.length?v.map(x=>`<div><span class="ctr">${esc(x.c)}:</span> ${esc(x.v)}</div>`).join(""):"—";
+  if(v&&typeof v==="object")return Object.entries(v).map(([k,n])=>`${esc(k)}: ${n}`).join(" · ")||"—";
+  if(ty==="money")return mf(N(v));if(ty==="pct")return pf(N(v));
+  if(ty==="num"||ty==="res")return nf(N(v),2);if(ty==="date")return v?esc(v):"—";
+  return v===""||v==null?"—":esc(v)}
+function blockRep(b,d,one,ctx){
+  const v=d[b.k];const h=b.h?`<h3>${esc(b.h.replace(/ \(deja vacío si no aplica\)/,""))}</h3>`:"";
+  if(b.ty==="info"){const i=d.inf||{};const rr=[["Empresa",ctx.em?.nombre||"Todas las empresas del Grupo ANAVA"],["Centro de trabajo",one?ctx.label:`Consolidado (${ctx.pool.length} centros)`],["Proceso / Área",one?i.proceso:"Sistema de Gestión HSEQ"],["Responsable",one?i.responsable:"Coordinación HSEQ"],["Cargo",one?i.cargo:"Coordinador(a) HSEQ"],["Período evaluado",one?i.periodo:"Enero – diciembre "+st.anio],["Fecha de presentación",one?i.fecha:today()],["Número de trabajadores",nf(N(i.trab),0)]];
+    return `<table class="rt"><tbody>${rr.map(([a,x])=>`<tr><td style="width:38%"><b>${a}</b></td><td>${esc(x||"—")}</td></tr>`).join("")}</tbody></table>`+(one&&ctx.rep?`<p class="note">Estado del informe: ${EST[ctx.rep.estado]} · última actualización ${esc(fdate(ctx.rep.actualizado))} por ${esc(ctx.rep.actualizadoPor||"")}</p>`:"")}
+  if(b.ty==="checks")return h+`<ul class="sopt">${b.items.map((it,i)=>{const o=v?.[i];if(one){const lk=o?.link&&/^https:\/\//.test(o.link)?` · <a href="${esc(o.link)}" target="_blank" rel="noopener">evidencia</a>`:"";return `<li>${o?.ok?"✓":"✗"} ${esc(it)}${lk}</li>`}return `<li>${esc(it)}: ${o?.n||0} de ${ctx.pool.length} centros</li>`}).join("")}</ul>`;
+  if(b.ty==="text"){if(one)return h+`<p style="white-space:pre-wrap">${v?esc(v):"—"}</p>`;return h+cell(v||[])}
+  if(b.ty==="list"){if(one){const L=(v||[]).filter(Boolean);return h+(L.length?`<ol class="ml">${L.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:"<p>—</p>")}
+    return h+((v||[]).length?v.map(x=>`<p style="margin:4px 0"><span class="ctr">${esc(x.c)}:</span> ${x.v.map(esc).join("; ")}</p>`).join(""):"<p>—</p>")}
+  if(b.ty==="dyn"){const L=(v||[]).filter(x=>x&&Object.entries(x).some(([k,y])=>k!=="_c"&&y!==""&&y!=null));if(!L.length)return h+"<p>—</p>";
+    let extra="";if(b.k==="plan"){const by={};L.forEach(x=>{if(x.est)by[x.est]=(by[x.est]||0)+1});const ps=L.map(x=>N(x.pct)).filter(x=>x!=="");extra=`<p class="note">${L.length} actividades · ${Object.entries(by).map(([k,n])=>k+": "+n).join(" · ")}${ps.length?" · cumplimiento promedio "+pf(ps.reduce((a,b)=>a+b,0)/ps.length):""}</p>`}
+    return h+extra+`<div class="scroll"><table class="rt"><thead><tr>${one?"":"<th>Centro</th>"}${b.c.map(x=>`<th>${esc(x.l)}</th>`).join("")}</tr></thead><tbody>${L.map(r=>`<tr>${one?"":`<td>${esc(r._c)}</td>`}${b.c.map(x=>`<td class="${["pct","num"].includes(x.ty)?"n":""}">${cell(r[x.k],x.ty)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
+  if(b.ty==="grid"){
+    return h+`<div class="scroll"><table class="rt"><thead><tr><th>${b.k==="obj"?"Objetivo SG-SSTA, PESV":"Concepto"}</th>${b.c.map(x=>`<th>${esc(x.l)}</th>`).join("")}</tr></thead><tbody>${b.r.map(r=>{const row=v?.[r.k]||{};const meta=one?(row.meta??r.meta??""):(r.meta??"");
+      return `<tr><td>${esc(r.l)}</td>${b.c.map(x=>{
+        if(x.ty==="meta")return `<td class="n">${esc(meta||"—")}</td>`;
+        if(x.ty==="calc"){const val=x.f(row);return `<td class="n">${sem(val,null)}${pf(val)}</td>`}
+        if(x.ty==="res"){const val=r.auto?auto(r.auto,d):N(row.res);const pc=r.auto?isPctRow(r):/%/.test(r.l);return `<td class="n">${sem(val,meta,r.low)}${pc?pf(val):nf(val,2)}</td>`}
+        if(x.ty==="pct")return `<td class="n">${sem(row[x.k],null)}${pf(N(row[x.k]))}</td>`;
+        return `<td class="${["num","money"].includes(x.ty)?"n":""}">${cell(row[x.k],x.ty)}</td>`}).join("")}</tr>`}).join("")}</tbody></table></div>`}
+  return ""}
+
+/* ---- Revisión por la dirección ---- */
+const RF=[["fecha","Fecha de la revisión","date"],["part","Participantes"],["pol","Pertinencia de la política y los objetivos HSEQ"],["conc","Conclusiones de la dirección sobre el desempeño del SG-SSTA y PESV"],["dec","Decisiones y acciones de mejora"],["recs","Recursos aprobados"],["camb","Cambios que afectan el sistema (internos y externos)"]];
+function revBlock(){const r=rev||{};
+  return `<h2>18. Revisión por la dirección</h2><p class="note">Decreto 1072 de 2015, art. 2.2.4.6.31 · ISO 45001:2018 numeral 9.3 · ISO 9001:2015 y 14001:2015 numeral 9.3</p>
+  ${RF.some(([k])=>r[k])?`<table class="rt"><tbody>${RF.map(([k,l])=>`<tr><td style="width:34%"><b>${l}</b></td><td style="white-space:pre-wrap">${esc(r[k]||"—")}</td></tr>`).join("")}</tbody></table>`:"<p>Pendiente de diligenciar por la alta dirección.</p>"}`}
+function revEditor(sc,sid,label,pool){const r=rev||{};const box=$("#revEd");
+  box.innerHTML=`<details class="card noprint" style="margin-bottom:16px"><summary class="mont" style="cursor:pointer;font-weight:700">Diligenciar revisión por la dirección · ${esc(label)}</summary>
+   <div class="rev">${RF.map(([k,l,t])=>`<label style="font-size:13px;color:var(--mut)">${l}${t==="date"?`<input type="date" data-k="${k}" value="${esc(r[k]||"")}">`:`<textarea data-k="${k}">${esc(r[k]||"")}</textarea>`}</label>`).join("")}
+   <div><button class="btn p" id="rvs">Guardar revisión</button></div></div></details>`;
+  $("#rvs").onclick=async()=>{const o={};box.querySelectorAll("[data-k]").forEach(x=>o[x.dataset.k]=x.value);o.actualizado=Date.now();o.por=st.user.nombre||st.user.email;
+    try{await Store.saveRev(revId,o);rev=o;toast("Revisión guardada");draw(sc,sid,label,pool)}catch(e){toast("No se pudo guardar: "+e.message)}}}
+
+/* ======== 11. VISTA: ADMINISTRACIÓN ======== */
+window.vAdmin=async function(){
+  $("#view").innerHTML=`<h1 style="font-size:26px;margin:4px 0 16px">Administración</h1>
+  <section class="sec"><h2>Usuarios</h2><p class="muted" style="margin-top:0">Cada persona crea su cuenta en la pantalla de ingreso; aquí le asignas el rol y sus centros. <b>Centro:</b> carga informes de sus centros. <b>Lector:</b> consulta informes (dirección). <b>Admin:</b> todo.</p><div id="ulist" class="muted">Cargando…</div></section>
+  <section class="sec"><h2>Empresas</h2><div class="scroll"><table class="ft"><thead><tr><th>Código</th><th>Razón social</th><th>NIT</th></tr></thead><tbody id="etb"></tbody></table></div><button class="btn" id="eadd" style="margin-top:8px">+ Empresa</button></section>
+  <section class="sec"><h2>Centros de trabajo</h2><div class="scroll"><table class="ft"><thead><tr><th>Nombre</th><th>Empresa</th><th>Ciudad</th><th>Activo</th></tr></thead><tbody id="ctb"></tbody></table></div>
+   <div class="acts" style="margin-top:8px"><button class="btn" id="cadd">+ Centro</button><button class="btn p" id="csave">Guardar empresas y centros</button></div></section>
+  <section class="sec"><h2>Respaldo</h2><p class="muted" style="margin-top:0">Descarga todos los informes de ${st.anio} en un archivo JSON para guardarlo en SharePoint.</p><button class="btn" id="bk">Descargar respaldo ${st.anio}</button></section>`;
+  const cat=JSON.parse(JSON.stringify(st.cat));
+  const drawCat=()=>{
+    $("#etb").innerHTML=cat.empresas.map((e,i)=>`<tr><td><input data-e="${i}" data-f="id" value="${esc(e.id)}" ${st.cat.empresas.some(x=>x.id===e.id)?"disabled":""}></td><td><input data-e="${i}" data-f="nombre" value="${esc(e.nombre)}"></td><td><input data-e="${i}" data-f="nit" value="${esc(e.nit||"")}"></td></tr>`).join("");
+    $("#ctb").innerHTML=cat.centros.map((c,i)=>`<tr><td><input data-c="${i}" data-f="nombre" value="${esc(c.nombre)}"></td><td><select data-c="${i}" data-f="empresa">${cat.empresas.map(e=>`<option value="${esc(e.id)}" ${e.id===c.empresa?"selected":""}>${esc(e.nombre)}</option>`).join("")}</select></td><td><input data-c="${i}" data-f="ciudad" value="${esc(c.ciudad||"")}"></td><td><input type="checkbox" data-c="${i}" data-f="activo" ${c.activo?"checked":""} style="width:22px;height:22px"></td></tr>`).join("")};
+  drawCat();
+  $("#view").addEventListener("input",e=>{const t=e.target;if(t.dataset.e!==undefined)cat.empresas[+t.dataset.e][t.dataset.f]=t.value.trim();
+    if(t.dataset.c!==undefined&&t.dataset.f)cat.centros[+t.dataset.c][t.dataset.f]=t.type==="checkbox"?t.checked:t.value});
+  $("#view").addEventListener("change",e=>{const t=e.target;if(t.dataset.c!==undefined&&t.type==="checkbox")cat.centros[+t.dataset.c].activo=t.checked});
+  $("#eadd").onclick=()=>{cat.empresas.push({id:"E"+(cat.empresas.length+1),nombre:"",nit:""});drawCat()};
+  $("#cadd").onclick=()=>{cat.centros.push({id:"c"+Date.now().toString(36),nombre:"",empresa:cat.empresas[0].id,ciudad:"",activo:true});drawCat()};
+  $("#csave").onclick=async()=>{if(cat.centros.some(c=>!c.nombre.trim())||cat.empresas.some(e=>!e.nombre||!e.id))return toast("Hay empresas o centros sin nombre.");
+    try{await Store.saveCatalog(cat);st.cat=JSON.parse(JSON.stringify(cat));toast("Catálogo guardado");vAdmin()}catch(e){toast("No se pudo guardar: "+e.message)}};
+  $("#bk").onclick=()=>{const blob=new Blob([JSON.stringify({anio:st.anio,generado:new Date().toISOString(),catalogo:st.cat,informes:Object.values(st.reps)},null,1)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`respaldo_informe_HSEQ_${st.anio}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+  let users=[];try{users=await Store.listUsers()}catch(e){$("#ulist").textContent="Error: "+e.message;return}
+  users.sort((a,b)=>(a.rol==="pendiente"?0:1)-(b.rol==="pendiente"?0:1)||String(a.nombre).localeCompare(b.nombre));
+  const C=st.cat.centros.filter(c=>c.activo);
+  $("#ulist").innerHTML=`<div class="scroll"><table class="ctab"><thead><tr><th>Nombre</th><th>Rol</th><th>Centros asignados</th><th></th></tr></thead><tbody>${users.map(u=>`<tr data-u="${esc(u.uid)}"><td><b>${esc(u.nombre)}</b><div class="muted" style="font-size:12px">${esc(u.email)}</div></td>
+   <td><select data-rol ${isSuper(u.email)?"disabled":""}>${["pendiente","centro","lector","admin"].map(r=>`<option ${u.rol===r?"selected":""}>${r}</option>`).join("")}</select></td>
+   <td><details><summary style="cursor:pointer">${(u.centros||[]).length} centro(s)</summary><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px;margin-top:6px">${C.map(c=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" value="${esc(c.id)}" style="width:18px;height:18px" ${(u.centros||[]).includes(c.id)?"checked":""}>${esc(c.nombre)}</label>`).join("")}</div></details></td>
+   <td><button class="btn" data-us>Guardar</button></td></tr>`).join("")}</tbody></table></div>`;
+  document.querySelectorAll("[data-us]").forEach(b=>b.onclick=async()=>{const tr=b.closest("tr");const rol=tr.querySelector("[data-rol]").value;const cs=[...tr.querySelectorAll("details input:checked")].map(x=>x.value);
+    try{await Store.saveUser(tr.dataset.u,{rol,centros:cs});toast("Usuario actualizado")}catch(e){toast("No se pudo guardar: "+e.message)}});
+};
+window.addEventListener("beforeunload",e=>{if(st.dirty){e.preventDefault();e.returnValue=""}});
+}
+</script>
+</body>
+</html>
